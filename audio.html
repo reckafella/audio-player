@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio Spectrum Visualizer - Playlist Edition</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-y: visible;
+            overflow-x: hidden;
+
+        }
+
+        header {
+            padding: 20px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            z-index: 10;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            background: linear-gradient(45deg, #00ffff, #ff00ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: glow 1.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { filter: drop-shadow(0 5px 10px rgba(0, 255, 255, 0.9)); }
+            to { filter: drop-shadow(0 5px 20px rgba(255, 0, 255, 0.9)); }
+        }
+
+        .player-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .now-playing {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .track-title {
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #f3f8f8;
+            text-align: center;
+            animation: glow 1.5s ease-in-out infinite alternate;
+        }
+
+        .progress-container {
+            position: relative;
+            margin: 20px 0;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(246, 244, 244, 0.445);
+            border-radius: 3px;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00ffff, #ff00ff);
+            border-radius: 3px;
+            width: 0%;
+            transition: width 0.1s linear;
+        }
+
+        .progress-hover {
+            position: absolute;
+            top: 0;
+            height: 100%;
+            width: 2px;
+            background: white;
+            display: none;
+        }
+
+        .time-display {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 5px;
+            font-size: 0.9rem;
+            color: #f6f0f0;
+        }
+
+        .playback-controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .control-btn {
+            background: rgba(215, 211, 211, 0.429);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .control-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.1);
+        }
+
+        .control-btn.small {
+            width: 40px;
+            height: 40px;
+            font-size: 18px;
+        }
+
+        .control-btn.medium {
+            width: 50px;
+            height: 50px;
+            font-size: 20px;
+        }
+
+        .control-btn.large {
+            width: 60px;
+            height: 60px;
+            font-size: 24px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            border: none;
+        }
+
+        .control-btn.large:hover {
+            box-shadow: 0 0 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .main-controls {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            align-items: center;
+        }
+
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            border: none;
+            border-radius: 30px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.active {
+            background: linear-gradient(45deg, #f093fb, #f5576c);
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .file-label {
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 30px;
+            background: linear-gradient(45deg, #4facfe, #00f2fe);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(79, 172, 254, 0.4);
+            display: inline-block;
+        }
+
+        .file-label:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(79, 172, 254, 0.6);
+        }
+
+        select {
+            padding: 10px 20px;
+            font-size: 16px;
+            border: none;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        select option {
+            background: #302b63;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        input[type="range"] {
+            width: 150px;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.2);
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, #00ffff, #ff00ff);
+            cursor: pointer;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, #00ffff, #ff00ff);
+            cursor: pointer;
+        }
+
+        .playlist-container {
+            position: fixed;
+            right: -300px;
+            top: 0;
+            width: 300px;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            transition: right 0.3s ease;
+            z-index: 100;
+            overflow-y: auto;
+        }
+
+        .playlist-container.open {
+            right: 0;
+        }
+
+        .playlist-header {
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .playlist-title {
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .close-playlist {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+        }
+
+        .playlist-items {
+            padding: 10px;
+        }
+
+        .playlist-item {
+            padding: 12px;
+            margin: 5px 0;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .playlist-item:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateX(-5px);
+        }
+
+        .playlist-item.active {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+        }
+
+        .playlist-item-name {
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .playlist-item-duration {
+            color: #aaa;
+            font-size: 0.9rem;
+        }
+
+        .remove-track {
+            background: rgba(255, 0, 0, 0.3);
+            border: none;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+
+        .remove-track:hover {
+            background: rgba(255, 0, 0, 0.5);
+        }
+
+        .playlist-toggle {
+            position: fixed;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 10px;
+            border-radius: 10px 0 0 10px;
+            cursor: pointer;
+            z-index: 99;
+            transition: all 0.3s ease;
+        }
+
+        .playlist-toggle:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .playlist-toggle.shifted {
+            right: 320px;
+        }
+
+        main {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        canvas {
+            display: block;
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        .preset-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .preset-btn {
+            padding: 8px 16px;
+            font-size: 14px;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .preset-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.05);
+        }
+
+        .preset-btn.active {
+            background: linear-gradient(45deg, #00ffff, #ff00ff);
+            border-color: transparent;
+        }
+
+        .loop-indicator {
+            display: inline-block;
+            margin-left: 10px;
+            padding: 2px 8px;
+            background: rgba(0, 255, 0, 0.3);
+            border-radius: 10px;
+            font-size: 0.8rem;
+        }
+
+        .shuffle-indicator {
+            display: inline-block;
+            margin-left: 10px;
+            padding: 2px 8px;
+            background: rgba(255, 165, 0, 0.3);
+            border-radius: 10px;
+            font-size: 0.8rem;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.8rem;
+            }
+            
+            .playlist-container {
+                width: 100%;
+                right: -100%;
+            }
+            
+            .playlist-toggle.shifted {
+                right: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>🎵 Audio Spectrum Visualizer</h1>
+        <div class="player-container">
+            <div class="now-playing">
+                <div class="track-title" id="trackTitle">No track loaded</div>
+                <div class="progress-container">
+                    <div class="progress-bar" id="progressBar">
+                        <div class="progress-fill" id="progressFill"></div>
+                        <div class="progress-hover" id="progressHover"></div>
+                    </div>
+                    <div class="time-display">
+                        <span id="currentTime">0:00</span>
+                        <span id="totalTime">0:00</span>
+                    </div>
+                </div>
+                <div class="playback-controls">
+                    <button class="control-btn small" id="shuffleBtn" title="Shuffle">🔀</button>
+                    <button class="control-btn medium" id="prevBtn" title="Previous">⏮️</button>
+                    <button class="control-btn large" id="playPauseBtn" title="Play/Pause">▶️</button>
+                    <button class="control-btn medium" id="nextBtn" title="Next">⏭️</button>
+                    <button class="control-btn small" id="loopBtn" title="Loop">🔁</button>
+                </div>
+            </div>
+            
+            <div class="main-controls">
+                <div class="control-group">
+                    <label for="audioFile" class="file-label">
+                        📁 Add to Playlist
+                    </label>
+                    <input type="file" id="audioFile" accept="audio/*" multiple>
+                </div>
+                
+                <div class="control-group">
+                    <label>Visualization Mode</label>
+                    <select id="visualMode">
+                        <option value="bars">Classic Bars</option>
+                        <option value="circular">Circular</option>
+                        <option value="wave">Waveform</option>
+                        <option value="mirror">Mirror Bars</option>
+                        <option value="particles">Particles</option>
+                    </select>
+                </div>
+                
+                <div class="control-group">
+                    <label>Color Scheme</label>
+                    <select id="colorScheme">
+                        <option value="rainbow">Rainbow</option>
+                        <option value="gradient">Gradient</option>
+                        <option value="monochrome">Monochrome</option>
+                        <option value="neon">Neon</option>
+                        <option value="fire">Fire</option>
+                    </select>
+                </div>
+                
+                <div class="control-group slider-container">
+                    <label>Sensitivity</label>
+                    <input type="range" id="sensitivity" min="0.5" max="2" step="0.1" value="1">
+                    <span id="sensitivityValue">1.0</span>
+                </div>
+            </div>
+            
+            <div class="main-controls">
+                <div class="control-group">
+                    <label>Presets</label>
+                    <div class="preset-buttons">
+                        <button class="preset-btn" data-preset="chill">🌊 Chill</button>
+                        <button class="preset-btn" data-preset="party">🎉 Party</button>
+                        <button class="preset-btn" data-preset="intense">🔥 Intense</button>
+                        <button class="preset-btn" data-preset="retro">🕹️ Retro</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+    
+    <main>
+        <canvas id="visualizer"></canvas>
+    </main>
+    
+    <button class="playlist-toggle" id="playlistToggle">📋</button>
+    
+    <div class="playlist-container" id="playlistContainer">
+        <div class="playlist-header">
+            <div class="playlist-title">Playlist</div>
+            <button class="close-playlist" id="closePlaylist">✕</button>
+        </div>
+        <div class="playlist-items" id="playlistItems">
+            <!-- Playlist items will be added here -->
+        </div>
+    </div>
+    
+    <audio id="audio" crossorigin="anonymous"></audio>
+    
+    <script>
+        class AudioVisualizer {
+            constructor() {
+                this.canvas = document.getElementById('visualizer');
+                this.ctx = this.canvas.getContext('2d');
+                this.audio = document.getElementById('audio');
+                this.audioContext = null;
+                this.analyser = null;
+                this.source = null;
+                this.dataArray = null;
+                this.bufferLength = null;
+                this.animationId = null;
+                this.isPlaying = false;
+                this.visualMode = 'bars';
+                this.colorScheme = 'rainbow';
+                this.sensitivity = 1;
+                this.particles = [];
+                this.time = 0;
+                
+                // Playlist management
+                this.playlist = [];
+                this.currentTrackIndex = -1;
+                this.isLooping = false;
+                this.isShuffling = false;
+                this.shuffledIndices = [];
+                
+                this.setupCanvas();
+                this.setupEventListeners();
+                this.loadDemoTracks();
+            }
+            
+            setupCanvas() {
+                this.resizeCanvas();
+                window.addEventListener('resize', () => this.resizeCanvas());
+            }
+            
+            resizeCanvas() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight - 300;
+            }
+            
+            setupEventListeners() {
+                // File input
+                document.getElementById('audioFile').addEventListener('change', (e) => {
+                    const files = Array.from(e.target.files);
+                    files.forEach(file => this.addToPlaylist(file));
+                });
+                
+                // Playback controls
+                document.getElementById('playPauseBtn').addEventListener('click', () => this.togglePlayPause());
+                document.getElementById('prevBtn').addEventListener('click', () => this.playPrevious());
+                document.getElementById('nextBtn').addEventListener('click', () => this.playNext());
+                document.getElementById('loopBtn').addEventListener('click', () => this.toggleLoop());
+                document.getElementById('shuffleBtn').addEventListener('click', () => this.toggleShuffle());
+                
+                // Progress bar
+                const progressBar = document.getElementById('progressBar');
+                progressBar.addEventListener('click', (e) => this.seekTo(e));
+                progressBar.addEventListener('mousemove', (e) => this.showProgressHover(e));
+                progressBar.addEventListener('mouseleave', () => this.hideProgressHover());
+                
+                // Visual mode
+                document.getElementById('visualMode').addEventListener('change', (e) => {
+                    this.visualMode = e.target.value;
+                });
+                
+                // Color scheme
+                document.getElementById('colorScheme').addEventListener('change', (e) => {
+                    this.colorScheme = e.target.value;
+                });
+                
+                // Sensitivity
+                document.getElementById('sensitivity').addEventListener('input', (e) => {
+                    this.sensitivity = parseFloat(e.target.value);
+                    document.getElementById('sensitivityValue').textContent = this.sensitivity.toFixed(1);
+                });
+                
+                // Presets
+                document.querySelectorAll('.preset-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        this.applyPreset(e.target.dataset.preset);
+                        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+                        e.target.classList.add('active');
+                    });
+                });
+                
+                // Playlist toggle
+                document.getElementById('playlistToggle').addEventListener('click', () => {
+                    const container = document.getElementById('playlistContainer');
+                    const toggle = document.getElementById('playlistToggle');
+                    container.classList.toggle('open');
+                    toggle.classList.toggle('shifted');
+                });
+                
+                document.getElementById('closePlaylist').addEventListener('click', () => {
+                    const container = document.getElementById('playlistContainer');
+                    const toggle = document.getElementById('playlistToggle');
+                    container.classList.remove('open');
+                    toggle.classList.remove('shifted');
+                });
+                
+                // Audio events
+                this.audio.addEventListener('timeupdate', () => this.updateProgress());
+                this.audio.addEventListener('ended', () => this.onTrackEnd());
+                this.audio.addEventListener('loadedmetadata', () => this.updateDuration());
+            }
+            
+            loadDemoTracks() {
+                // Add demo tracks
+                const demoTracks = [
+                    { name: 'SoundHelix Song 1', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3' },
+                    { name: 'SoundHelix Song 2', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3' },
+                    { name: 'SoundHelix Song 3', url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3' }
+                ];
+                
+                demoTracks.forEach((track, index) => {
+                    this.playlist.push({
+                        name: track.name,
+                        url: track.url,
+                        file: null
+                    });
+                });
+                
+                this.updatePlaylistUI();
+                this.loadTrack(0);
+            }
+            
+            addToPlaylist(file) {
+                const url = URL.createObjectURL(file);
+                const track = {
+                    name: file.name.replace(/\.[^/.]+$/, ""), // Remove file extension
+                    url: url,
+                    file: file
+                };
+                
+                this.playlist.push(track);
+                this.updatePlaylistUI();
+                
+                // If this is the first track, load it
+                if (this.playlist.length === 1) {
+                    this.loadTrack(0);
+                }
+            }
+            
+            removeFromPlaylist(index) {
+                // Remove from playlist
+                this.playlist.splice(index, 1);
+                
+                // Adjust current track index if needed
+                if (index < this.currentTrackIndex) {
+                    this.currentTrackIndex--;
+                } else if (index === this.currentTrackIndex) {
+                    if (this.playlist.length > 0) {
+                        this.currentTrackIndex = Math.min(this.currentTrackIndex, this.playlist.length - 1);
+                        this.loadTrack(this.currentTrackIndex);
+                    } else {
+                        this.currentTrackIndex = -1;
+                        this.audio.src = '';
+                        document.getElementById('trackTitle').textContent = 'No track loaded';
+                    }
+                }
+                
+                this.updatePlaylistUI();
+            }
+            
+            loadTrack(index) {
+                if (index < 0 || index >= this.playlist.length) return;
+                
+                this.currentTrackIndex = index;
+                const track = this.playlist[index];
+                
+                this.audio.src = track.url;
+                document.getElementById('trackTitle').textContent = track.name;
+                
+                this.setupAudioContext();
+                this.updatePlaylistUI();
+                
+                // Auto play if was playing
+                if (this.isPlaying) {
+                    this.audio.play();
+                }
+            }
+            
+            togglePlayPause() {
+                if (this.playlist.length === 0) return;
+                
+                if (this.isPlaying) {
+                    this.pause();
+                } else {
+                    this.play();
+                }
+            }
+            
+            play() {
+                if (this.audioContext && this.audioContext.state === 'suspended') {
+                    this.audioContext.resume();
+                }
+                this.audio.play();
+                this.isPlaying = true;
+                document.getElementById('playPauseBtn').innerHTML = '⏸️';
+                this.animate();
+            }
+            
+            pause() {
+                this.audio.pause();
+                this.isPlaying = false;
+                document.getElementById('playPauseBtn').innerHTML = '▶️';
+                cancelAnimationFrame(this.animationId);
+            }
+            
+            playPrevious() {
+                if (this.playlist.length === 0) return;
+                
+                let prevIndex;
+                if (this.isShuffling) {
+                    const currentIndex = this.shuffledIndices.indexOf(this.currentTrackIndex);
+                    prevIndex = currentIndex > 0 ? this.shuffledIndices[currentIndex - 1] : this.currentTrackIndex;
+                } else {
+                    prevIndex = this.currentTrackIndex > 0 ? this.currentTrackIndex - 1 : this.playlist.length - 1;
+                }
+                
+                this.loadTrack(prevIndex);
+                this.play();
+            }
+            
+            playNext() {
+                if (this.playlist.length === 0) return;
+                
+                let nextIndex;
+                if (this.isShuffling) {
+                    const currentIndex = this.shuffledIndices.indexOf(this.currentTrackIndex);
+                    nextIndex = currentIndex < this.shuffledIndices.length - 1 ? 
+                        this.shuffledIndices[currentIndex + 1] : this.currentTrackIndex;
+                } else {
+                    nextIndex = (this.currentTrackIndex + 1) % this.playlist.length;
+                }
+                
+                this.loadTrack(nextIndex);
+                this.play();
+            }
+            
+            toggleLoop() {
+                this.isLooping = !this.isLooping;
+                const loopBtn = document.getElementById('loopBtn');
+                if (this.isLooping) {
+                    loopBtn.classList.add('active');
+                    this.audio.loop = true;
+                } else {
+                    loopBtn.classList.remove('active');
+                    this.audio.loop = false;
+                }
+            }
+            
+            toggleShuffle() {
+                this.isShuffling = !this.isShuffling;
+                const shuffleBtn = document.getElementById('shuffleBtn');
+                
+                if (this.isShuffling) {
+                    shuffleBtn.classList.add('active');
+                    this.generateShuffledIndices();
+                } else {
+                    shuffleBtn.classList.remove('active');
+                    this.shuffledIndices = [];
+                }
+            }
+            
+            generateShuffledIndices() {
+                this.shuffledIndices = Array.from({length: this.playlist.length}, (_, i) => i);
+                for (let i = this.shuffledIndices.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [this.shuffledIndices[i], this.shuffledIndices[j]] = [this.shuffledIndices[j], this.shuffledIndices[i]];
+                }
+            }
+            
+            onTrackEnd() {
+                if (!this.isLooping && this.playlist.length > 0) {
+                    this.playNext();
+                }
+            }
+            
+            seekTo(event) {
+                const progressBar = document.getElementById('progressBar');
+                const rect = progressBar.getBoundingClientRect();
+                const percent = (event.clientX - rect.left) / rect.width;
+                this.audio.currentTime = percent * this.audio.duration;
+            }
+            
+            showProgressHover(event) {
+                const progressBar = document.getElementById('progressBar');
+                const hover = document.getElementById('progressHover');
+                const rect = progressBar.getBoundingClientRect();
+                const percent = (event.clientX - rect.left) / rect.width;
+                hover.style.left = `${percent * 100}%`;
+                hover.style.display = 'block';
+            }
+            
+            hideProgressHover() {
+                document.getElementById('progressHover').style.display = 'none';
+            }
+            
+            updateProgress() {
+                const percent = (this.audio.currentTime / this.audio.duration) * 100;
+                document.getElementById('progressFill').style.width = `${percent}%`;
+                document.getElementById('currentTime').textContent = this.formatTime(this.audio.currentTime);
+            }
+            
+            updateDuration() {
+                document.getElementById('totalTime').textContent = this.formatTime(this.audio.duration);
+            }
+            
+            formatTime(seconds) {
+                if (isNaN(seconds)) return '0:00';
+                const mins = Math.floor(seconds / 60);
+                const secs = Math.floor(seconds % 60);
+                return `${mins}:${secs.toString().padStart(2, '0')}`;
+            }
+            
+            updatePlaylistUI() {
+                const container = document.getElementById('playlistItems');
+                container.innerHTML = '';
+                
+                this.playlist.forEach((track, index) => {
+                    const item = document.createElement('div');
+                    item.className = 'playlist-item';
+                    if (index === this.currentTrackIndex) {
+                        item.classList.add('active');
+                    }
+                    
+                    item.innerHTML = `
+                        <span class="playlist-item-name">${track.name}</span>
+                        <button class="remove-track" onclick="event.stopPropagation(); visualizer.removeFromPlaylist(${index})">✕</button>
+                    `;
+                    
+                    item.addEventListener('click', () => {
+                        this.loadTrack(index);
+                        this.play();
+                    });
+                    
+                    container.appendChild(item);
+                });
+            }
+            
+            setupAudioContext() {
+                if (!this.audioContext) {
+                    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    this.analyser = this.audioContext.createAnalyser();
+                    this.analyser.fftSize = 256;
+                    this.bufferLength = this.analyser.frequencyBinCount;
+                    this.dataArray = new Uint8Array(this.bufferLength);
+                    
+                    this.source = this.audioContext.createMediaElementSource(this.audio);
+                    this.source.connect(this.analyser);
+                    this.analyser.connect(this.audioContext.destination);
+                }
+            }
+            
+            animate() {
+                if (!this.isPlaying) return;
+                
+                this.animationId = requestAnimationFrame(() => this.animate());
+                this.time++;
+                
+                if (this.analyser) {
+                    this.analyser.getByteFrequencyData(this.dataArray);
+                }
+                
+                this.ctx.fillStyle = 'rgba(15, 12, 41, 0.2)';
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+                
+                switch(this.visualMode) {
+                    case 'bars':
+                        this.drawBars();
+                        break;
+                    case 'circular':
+                        this.drawCircular();
+                        break;
+                    case 'wave':
+                        this.drawWave();
+                        break;
+                    case 'mirror':
+                        this.drawMirror();
+                        break;
+                    case 'particles':
+                        this.drawParticles();
+                        break;
+                }
+            }
+            
+            getColor(value, index, total) {
+                const intensity = value / 255;
+                
+                switch(this.colorScheme) {
+                    case 'rainbow':
+                        const hue = (index / total) * 360;
+                        return `hsl(${hue}, 100%, ${50 + intensity * 30}%)`;
+                    case 'gradient':
+                        const gradientHue = 200 + (index / total) * 160;
+                        return `hsl(${gradientHue}, 100%, ${40 + intensity * 40}%)`;
+                    case 'monochrome':
+                        const brightness = 100 + intensity * 155;
+                        return `rgb(${brightness}, ${brightness}, ${brightness})`;
+                    case 'neon':
+                        const neonColors = [
+                            `rgba(0, 255, 255, ${0.5 + intensity * 0.5})`,
+                            `rgba(255, 0, 255, ${0.5 + intensity * 0.5})`,
+                            `rgba(255, 255, 0, ${0.5 + intensity * 0.5})`
+                        ];
+                        return neonColors[index % 3];
+                    case 'fire':
+                        const fireR = 255;
+                        const fireG = intensity * 200;
+                        const fireB = 0;
+                        return `rgb(${fireR}, ${fireG}, ${fireB})`;
+                    default:
+                        return `rgb(255, 255, 255)`;
+                }
+            }
+            
+            drawBars() {
+                if (!this.dataArray) return;
+                
+                const barWidth = (this.canvas.width / this.bufferLength) * 2.5;
+                let x = 0;
+                
+                for (let i = 0; i < this.bufferLength; i++) {
+                    const barHeight = (this.dataArray[i] / 255) * this.canvas.height * 0.7 * this.sensitivity;
+                    
+                    this.ctx.fillStyle = this.getColor(this.dataArray[i], i, this.bufferLength);
+                    this.ctx.fillRect(x, this.canvas.height - barHeight, barWidth, barHeight);
+                    
+                    // Add glow effect
+                    this.ctx.shadowBlur = 20;
+                    this.ctx.shadowColor = this.getColor(this.dataArray[i], i, this.bufferLength);
+                    this.ctx.fillRect(x, this.canvas.height - barHeight, barWidth, 2);
+                    this.ctx.shadowBlur = 0;
+                    
+                    x += barWidth + 1;
+                }
+            }
+            
+            drawCircular() {
+                if (!this.dataArray) return;
+                
+                const centerX = this.canvas.width / 2;
+                const centerY = this.canvas.height / 2;
+                const radius = Math.min(centerX, centerY) - 100;
+                
+                for (let i = 0; i < this.bufferLength; i++) {
+                    const angle = (i / this.bufferLength) * Math.PI * 2;
+                    const barHeight = (this.dataArray[i] / 255) * radius * 0.5 * this.sensitivity;
+                    
+                    const x1 = centerX + Math.cos(angle) * radius;
+                    const y1 = centerY + Math.sin(angle) * radius;
+                    const x2 = centerX + Math.cos(angle) * (radius + barHeight);
+                    const y2 = centerY + Math.sin(angle) * (radius + barHeight);
+                    
+                    this.ctx.strokeStyle = this.getColor(this.dataArray[i], i, this.bufferLength);
+                    this.ctx.lineWidth = 3;
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(x1, y1);
+                    this.ctx.lineTo(x2, y2);
+                    this.ctx.stroke();
+                }
+            }
+            
+            drawWave() {
+                if (!this.dataArray) return;
+                
+                this.ctx.lineWidth = 3;
+                this.ctx.strokeStyle = this.getColor(200, 0, 1);
+                this.ctx.beginPath();
+                
+                const sliceWidth = this.canvas.width / this.bufferLength;
+                let x = 0;
+                
+                for (let i = 0; i < this.bufferLength; i++) {
+                    const v = (this.dataArray[i] / 255) * this.sensitivity;
+                    const y = this.canvas.height / 2 + (v - 0.5) * this.canvas.height * 0.5;
+                    
+                    if (i === 0) {
+                        this.ctx.moveTo(x, y);
+                    } else {
+                        this.ctx.lineTo(x, y);
+                    }
+                    
+                    x += sliceWidth;
+                }
+                
+                this.ctx.stroke();
+                
+                // Add mirror wave
+                this.ctx.strokeStyle = this.getColor(150, 1, 1);
+                this.ctx.beginPath();
+                x = 0;
+                
+                for (let i = 0; i < this.bufferLength; i++) {
+                    const v = (this.dataArray[i] / 255) * this.sensitivity;
+                    const y = this.canvas.height / 2 - (v - 0.5) * this.canvas.height * 0.5;
+                    
+                    if (i === 0) {
+                        this.ctx.moveTo(x, y);
+                    } else {
+                        this.ctx.lineTo(x, y);
+                    }
+                    
+                    x += sliceWidth;
+                }
+                
+                this.ctx.stroke();
+            }
+            
+            drawMirror() {
+                if (!this.dataArray) return;
+                
+                const barWidth = (this.canvas.width / this.bufferLength) * 2.5;
+                const middleY = this.canvas.height / 2;
+                let x = 0;
+                
+                for (let i = 0; i < this.bufferLength; i++) {
+                    const barHeight = (this.dataArray[i] / 255) * middleY * 0.8 * this.sensitivity;
+                    
+                    this.ctx.fillStyle = this.getColor(this.dataArray[i], i, this.bufferLength);
+                    
+                    // Top bars
+                    this.ctx.fillRect(x, middleY - barHeight, barWidth, barHeight);
+                    
+                    // Bottom bars (mirrored)
+                    this.ctx.fillRect(x, middleY, barWidth, barHeight);
+                    
+                    x += barWidth + 1;
+                }
+            }
+            
+            drawParticles() {
+                if (!this.dataArray) return;
+                
+                // Add new particles based on audio
+                const average = this.dataArray.reduce((a, b) => a + b) / this.bufferLength;
+                if (average > 100 * this.sensitivity) {
+                    for (let i = 0; i < 5; i++) {
+                        this.particles.push({
+                            x: Math.random() * this.canvas.width,
+                            y: this.canvas.height,
+                            vx: (Math.random() - 0.5) * 5,
+                            vy: -Math.random() * 10 - 5,
+                            size: Math.random() * 5 + 2,
+                            color: this.getColor(average, Math.random() * this.bufferLength, this.bufferLength),
+                            life: 1
+                        });
+                    }
+                }
+                
+                // Update and draw particles
+                this.particles = this.particles.filter(particle => {
+                    particle.x += particle.vx;
+                    particle.y += particle.vy;
+                    particle.vy += 0.2; // gravity
+                    particle.life -= 0.01;
+                    
+                    if (particle.life > 0) {
+                        this.ctx.globalAlpha = particle.life;
+                        this.ctx.fillStyle = particle.color;
+                        this.ctx.beginPath();
+                        this.ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+                        this.ctx.fill();
+                        this.ctx.globalAlpha = 1;
+                        return true;
+                    }
+                    return false;
+                });
+                
+                // Draw frequency bars in background
+                this.ctx.globalAlpha = 0.3;
+                this.drawBars();
+                this.ctx.globalAlpha = 1;
+            }
+            
+            applyPreset(preset) {
+                switch(preset) {
+                    case 'chill':
+                        this.visualMode = 'wave';
+                        this.colorScheme = 'gradient';
+                        this.sensitivity = 0.8;
+                        break;
+                    case 'party':
+                        this.visualMode = 'circular';
+                        this.colorScheme = 'rainbow';
+                        this.sensitivity = 1.5;
+                        break;
+                    case 'intense':
+                        this.visualMode = 'particles';
+                        this.colorScheme = 'fire';
+                        this.sensitivity = 2;
+                        break;
+                    case 'retro':
+                        this.visualMode = 'mirror';
+                        this.colorScheme = 'neon';
+                        this.sensitivity = 1.2;
+                        break;
+                }
+                
+                // Update UI
+                document.getElementById('visualMode').value = this.visualMode;
+                document.getElementById('colorScheme').value = this.colorScheme;
+                document.getElementById('sensitivity').value = this.sensitivity;
+                document.getElementById('sensitivityValue').textContent = this.sensitivity.toFixed(1);
+            }
+        }
+        
+        // Initialize visualizer when page loads
+        let visualizer;
+        window.addEventListener('DOMContentLoaded', () => {
+            visualizer = new AudioVisualizer();
+        });
+    </script>
+</body>
+</html>
